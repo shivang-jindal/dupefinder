@@ -1,6 +1,7 @@
 import { lstat, readdir } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
-import { isExcluded } from "./glob.ts";
+import { isExcluded, matchesGlobs } from "./glob.ts";
+import { cacheKey, loadHashCache, saveHashCache } from "./hash-cache.ts";
 import { sha256File } from "./hash.ts";
 import type { DuplicateGroup, FileRecord, ScanIssue, ScanResult } from "./types.ts";
 import { compareStrings, errorMessage, toPosixPath } from "./util.ts";
@@ -9,6 +10,10 @@ export interface ScanOptions {
   roots: readonly string[];
   minSize?: number;
   excludes?: readonly string[];
+  /** When set, only files matching one of these globs are scanned. */
+  only?: readonly string[];
+  /** Reuse and update SHA-256 hashes of unchanged files through this file. */
+  cacheFile?: string;
 }
 
 function pathIdentity(value: string): string {
@@ -34,6 +39,10 @@ export async function scanDirectories(options: ScanOptions): Promise<ScanResult>
 
   const minSize = options.minSize ?? 0;
   const excludes = options.excludes ?? [];
+  const only = options.only ?? [];
+  const cache = options.cacheFile !== undefined ? loadHashCache(options.cacheFile) : undefined;
+  const cacheFileIdentity =
+    options.cacheFile !== undefined ? pathIdentity(resolve(options.cacheFile)) : undefined;
   const files: FileRecord[] = [];
   const issues: ScanIssue[] = [];
   const seenFiles = new Set<string>();
@@ -65,6 +74,10 @@ export async function scanDirectories(options: ScanOptions): Promise<ScanResult>
       }
 
       if (!entry.isFile()) continue;
+
+      // The cache file may live inside a scanned root; it is never a candidate.
+      if (cacheFileIdentity !== undefined && pathIdentity(fullPath) === cacheFileIdentity) continue;
+      if (only.length > 0 && !matchesGlobs(relativePath, only)) continue;
 
       let stat;
       try {
@@ -140,7 +153,17 @@ export async function scanDirectories(options: ScanOptions): Promise<ScanResult>
 
     for (const file of sizeGroup) {
       try {
-        const hash = await sha256File(file.path);
+        const key = cache !== undefined ? cacheKey(file.path, file.size, file.mtimeMs) : "";
+        let hash = cache?.entries.get(key);
+        if (hash !== undefined && cache !== undefined) {
+          cache.hits += 1;
+        } else {
+          hash = await sha256File(file.path);
+          if (cache !== undefined) {
+            cache.misses += 1;
+            cache.entries.set(key, hash);
+          }
+        }
         const matching = byHash.get(hash);
         if (matching) {
           matching.push(file);
@@ -177,6 +200,10 @@ export async function scanDirectories(options: ScanOptions): Promise<ScanResult>
     bytesWasted += group.wastedBytes;
   }
 
+  if (options.cacheFile !== undefined && cache !== undefined) {
+    saveHashCache(options.cacheFile, cache);
+  }
+
   return {
     roots,
     groups,
@@ -185,6 +212,7 @@ export async function scanDirectories(options: ScanOptions): Promise<ScanResult>
       candidates,
       groups: groups.length,
       bytesWasted,
+      ...(cache !== undefined ? { cacheHits: cache.hits, cacheMisses: cache.misses } : {}),
     },
     issues,
   };

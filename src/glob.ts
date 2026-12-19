@@ -90,13 +90,13 @@ export function globToRegExp(pattern: string): RegExp {
 }
 
 /**
- * Match a root-relative POSIX path against exclude patterns.
+ * Match a root-relative POSIX path against glob patterns.
  *
  * A pattern without a slash is matched against the basename, so `*.log`
- * excludes log files at any depth. A pattern with a slash is matched against
+ * matches log files at any depth. A pattern with a slash is matched against
  * the full root-relative path.
  */
-export function isExcluded(relativePath: string, patterns: readonly string[]): boolean {
+export function matchesGlobs(relativePath: string, patterns: readonly string[]): boolean {
   if (patterns.length === 0) return false;
 
   const normalizedPath = toPosixPath(relativePath).replace(/^\.\//, "").replace(/\/+$/, "");
@@ -112,4 +112,9 @@ export function isExcluded(relativePath: string, patterns: readonly string[]): b
   }
 
   return false;
+}
+
+/** True when the path matches any exclude pattern. */
+export function isExcluded(relativePath: string, patterns: readonly string[]): boolean {
+  return matchesGlobs(relativePath, patterns);
 }

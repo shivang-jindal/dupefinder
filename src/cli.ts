@@ -35,6 +35,8 @@ export async function run(argv: readonly string[]): Promise<number> {
       roots: options.roots,
       minSize: options.minSize,
       excludes: options.excludes,
+      only: options.only,
+      cacheFile: options.cacheFile,
     });
 
     const deletion = options.delete

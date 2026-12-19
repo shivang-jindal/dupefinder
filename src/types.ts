@@ -29,6 +29,9 @@ export interface ScanStats {
   candidates: number;
   groups: number;
   bytesWasted: number;
+  /** Hash cache hits/misses; only present when a cache was used. */
+  cacheHits?: number;
+  cacheMisses?: number;
 }
 
 export interface ScanResult {

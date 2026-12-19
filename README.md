@@ -55,6 +55,12 @@ Ignore small files and temporary files:
 node src/cli.ts --min-size 1048576 --exclude "*.tmp" --exclude "node_modules/**" ~/Projects
 ```
 
+Scan only images, and reuse hashes between runs so unchanged files are not read again:
+
+```sh
+node src/cli.ts --only "*.jpg" --only "*.png" --cache ~/.dupefinder-cache.json ~/Pictures
+```
+
 Delete duplicates. `--yes` is mandatory:
 
 ```sh
@@ -67,6 +73,8 @@ node src/cli.ts --delete --yes ~/Downloads
 | --- | --- |
 | `--min-size <bytes>` | Ignore files smaller than this. Default `0`. |
 | `--exclude <glob>` | Skip matching paths. Repeatable. |
+| `--only <glob>` | Scan only matching files. Repeatable. |
+| `--cache <file>` | Reuse SHA-256 hashes of unchanged files between runs. |
 | `--json` | Print JSON instead of text. |
 | `--report` | Print a detailed human report. |
 | `--dry-run` | Show what would be removed. This is the default. |
@@ -79,7 +87,7 @@ node src/cli.ts --delete --yes ~/Downloads
 
 ### Exclude globs
 
-A pattern without a slash is matched against the basename, so `*.log` excludes log files at any depth. A pattern with a slash is matched against the root-relative path, so `dist/**` excludes everything under `dist`.
+`--exclude` and `--only` share the same matching rules. A pattern without a slash is matched against the basename, so `*.log` excludes log files at any depth. A pattern with a slash is matched against the root-relative path, so `dist/**` excludes everything under `dist`.
 
 Supported glob syntax: `*`, `**`, `?`, `[abc]`, and `[!abc]`. Matching is case-sensitive on every platform, and negation patterns are not supported.
 
@@ -102,7 +110,7 @@ Byte sizes in text output use 1024-based units (`KB`, `MB`, ...). JSON and `--re
 2. Apply exclude globs and `--min-size`.
 3. Group the remaining regular files by exact size.
 4. Skip every size that occurs once. A unique size cannot be a duplicate.
-5. Stream each candidate through SHA-256 with `node:crypto`, then group by digest.
+5. Stream each candidate through SHA-256 with `node:crypto` (or take the hash from the `--cache` file when path, size and mtime are unchanged), then group by digest.
 6. Sort each matching group by absolute path. The first file is the keeper.
 
 This avoids reading the contents of files that cannot possibly have a duplicate.
@@ -122,7 +130,7 @@ This avoids reading the contents of files that cannot possibly have a duplicate.
 - SHA-256 equality is treated as file equality. A real SHA-256 collision is astronomically unlikely, but this is not a byte-for-byte comparison.
 - Hard links are treated as separate paths. Removing one may not reclaim disk space.
 - Unreadable files and directories are reported as issues, and the process exits nonzero.
-- There is no hash cache, incremental database, or resume support. Every run re-hashes candidates.
+- `--cache` stores SHA-256 hashes keyed by path, size and mtime. A file edited without changing its size or mtime could be served a stale hash in the report; `--delete` re-hashes keeper and target before removing anything. There is no incremental database or resume support beyond the cache file.
 - Zero-byte files are duplicates of each other at the default minimum size. Use `--min-size 1` if you do not want them.
 - Excludes do not support negation, braces, or platform-specific case folding.
 - Memory use grows with the number of files and duplicate groups, not with file size; file contents are streamed.

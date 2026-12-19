@@ -4,6 +4,8 @@ export interface CliOptions {
   roots: string[];
   minSize: number;
   excludes: string[];
+  only: string[];
+  cacheFile?: string;
   json: boolean;
   report: boolean;
   dryRun: boolean;
@@ -24,6 +26,7 @@ const DEFAULT_OPTIONS: CliOptions = {
   roots: [],
   minSize: 0,
   excludes: [],
+  only: [],
   json: false,
   report: false,
   dryRun: true,
@@ -45,7 +48,7 @@ function parseByteCount(raw: string): number {
 }
 
 export function parseArgs(argv: readonly string[]): CliOptions {
-  const options: CliOptions = { ...DEFAULT_OPTIONS, roots: [], excludes: [] };
+  const options: CliOptions = { ...DEFAULT_OPTIONS, roots: [], excludes: [], only: [] };
   let deleteFlag = false;
   let dryRunFlag = false;
   let endOfOptions = false;
@@ -110,6 +113,22 @@ export function parseArgs(argv: readonly string[]): CliOptions {
             throw new UsageError("--exclude requires a non-empty glob");
           }
           options.excludes.push(pattern);
+          break;
+        }
+        case "--only": {
+          const pattern = takeValue();
+          if (pattern.length === 0) {
+            throw new UsageError("--only requires a non-empty glob");
+          }
+          options.only.push(pattern);
+          break;
+        }
+        case "--cache": {
+          const file = takeValue();
+          if (file.length === 0) {
+            throw new UsageError("--cache requires a file path");
+          }
+          options.cacheFile = file;
           break;
         }
         case "--json": {
@@ -188,6 +207,8 @@ whose size is shared with another file. Symlinks are never followed.
 Options:
   --min-size <bytes>   Ignore files smaller than this (default: 0)
   --exclude <glob>     Exclude matching paths; may be repeated
+  --only <glob>        Scan only matching files; may be repeated
+  --cache <file>       Reuse SHA-256 hashes of unchanged files between runs
   --json               Print machine-readable JSON
   --report             Print a detailed human report
   --dry-run            Show what would be removed (default)

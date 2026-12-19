@@ -248,3 +248,77 @@ test("wasted bytes count every copy beyond the keeper", async (t) => {
   assert.equal(result.groups[0]?.duplicates.length, 2);
   assert.equal(result.stats.bytesWasted, 10);
 });
+
+test("only patterns restrict the scan to matching files", async (t) => {
+  const directory = await makeTempDir(t);
+  await writeFiles(directory, {
+    "a.txt": "same",
+    "b.txt": "same",
+    "c.md": "same",
+    "nested/d.txt": "same",
+  });
+
+  const result = await scanDirectories({ roots: [directory], only: ["*.txt"] });
+  assert.equal(result.stats.filesScanned, 3);
+  assert.equal(result.groups.length, 1);
+  assert.deepEqual(
+    result.groups[0]?.files.map((file) => basename(file.path)),
+    ["a.txt", "b.txt", "d.txt"],
+  );
+});
+
+test("only patterns with a slash match the root-relative path", async (t) => {
+  const directory = await makeTempDir(t);
+  await writeFiles(directory, { "keep/a.bin": "x", "skip/b.bin": "x" });
+
+  const result = await scanDirectories({ roots: [directory], only: ["keep/**"] });
+  assert.equal(result.stats.filesScanned, 1);
+});
+
+test("a cache file reuses hashes for unchanged files", async (t) => {
+  const directory = await makeTempDir(t);
+  await writeFiles(directory, { "a.txt": "same", "b.txt": "same" });
+  const cacheFile = join(directory, "cache.json");
+
+  const first = await scanDirectories({ roots: [directory], cacheFile });
+  assert.equal(first.stats.filesScanned, 2, "the cache file itself is not scanned");
+  assert.equal(first.stats.cacheHits, 0);
+  assert.equal(first.stats.cacheMisses, 2);
+  assert.equal(first.groups.length, 1);
+
+  const second = await scanDirectories({ roots: [directory], cacheFile });
+  assert.equal(second.stats.cacheHits, 2);
+  assert.equal(second.stats.cacheMisses, 0);
+  assert.equal(second.groups.length, 1);
+  assert.equal(second.groups[0]?.hash, first.groups[0]?.hash);
+});
+
+test("the cache is invalidated when a file changes", async (t) => {
+  const directory = await makeTempDir(t);
+  await writeFiles(directory, { "a.txt": "same", "b.txt": "same", "c.txt": "same" });
+  const cacheFile = join(directory, "cache.json");
+  await scanDirectories({ roots: [directory], cacheFile });
+
+  // Same size, different content: only the mtime can invalidate this entry.
+  await writeFiles(directory, { "a.txt": "diff" });
+  const result = await scanDirectories({ roots: [directory], cacheFile });
+  assert.equal(result.stats.cacheHits, 2);
+  assert.equal(result.stats.cacheMisses, 1);
+  assert.equal(result.groups.length, 1);
+  assert.deepEqual(
+    result.groups[0]?.files.map((file) => basename(file.path)),
+    ["b.txt", "c.txt"],
+  );
+});
+
+test("a corrupt cache file is ignored", async (t) => {
+  const directory = await makeTempDir(t);
+  await writeFiles(directory, { "a.txt": "same", "b.txt": "same" });
+  const cacheFile = join(directory, "cache.json");
+  await writeFile(cacheFile, "{ not json");
+
+  const result = await scanDirectories({ roots: [directory], cacheFile });
+  assert.equal(result.stats.cacheHits, 0);
+  assert.equal(result.stats.cacheMisses, 2);
+  assert.equal(result.groups.length, 1);
+});

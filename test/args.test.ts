@@ -107,3 +107,9 @@ test("value options do not take the next option as their value", () => {
     (error: unknown) => error instanceof UsageError && /requires a value/.test(error.message),
   );
 });
+
+test("--only is repeatable and --cache takes a path", () => {
+  const options = parseArgs(["--only", "*.jpg", "--only=*.png", "--cache", "hash.json", "dir"]);
+  assert.deepEqual(options.only, ["*.jpg", "*.png"]);
+  assert.equal(options.cacheFile, "hash.json");
+});

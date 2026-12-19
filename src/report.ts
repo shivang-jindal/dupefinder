@@ -52,6 +52,9 @@ export function buildJsonReport(scan: ScanResult, deletion?: DeletionResult): ob
       duplicateFiles: duplicateFileCount(scan),
       bytesWasted: scan.stats.bytesWasted,
       bytesWastedHuman: formatBytes(scan.stats.bytesWasted),
+      ...(scan.stats.cacheHits !== undefined
+        ? { cacheHits: scan.stats.cacheHits, cacheMisses: scan.stats.cacheMisses }
+        : {}),
     },
     groups: scan.groups.map((group) => ({
       hash: group.hash,
@@ -163,6 +166,9 @@ export function renderHumanReport(
     lines.push(
       `  Bytes wasted:      ${scan.stats.bytesWasted} (${formatBytes(scan.stats.bytesWasted)})`,
     );
+    if (scan.stats.cacheHits !== undefined) {
+      lines.push(`  Cache:             ${scan.stats.cacheHits} hits, ${scan.stats.cacheMisses ?? 0} misses`);
+    }
   } else {
     lines.push(
       `Summary: ${scan.stats.filesScanned} files scanned, ${scan.stats.candidates} hash candidates, ${scan.stats.groups} duplicate groups, ${formatBytes(scan.stats.bytesWasted)} wasted.`,

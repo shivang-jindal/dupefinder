@@ -167,3 +167,20 @@ test("CLI --json --delete reports the deletion outcome", async (t) => {
   assert.equal(report.deletion.deletedFiles, 1);
   assert.equal(report.deletion.bytesFreed, 4);
 });
+
+test("CLI --only and --cache work together", async (t) => {
+  const directory = await makeTempDir(t);
+  await writeFiles(directory, { "a.txt": "same", "b.txt": "same", "c.md": "same" });
+  const cacheFile = join(directory, "cache.json");
+
+  const result = runCli(directory, "--json", "--only", "*.txt", "--cache", cacheFile, ".");
+  assert.equal(result.status, 0, result.stderr);
+
+  const report = JSON.parse(result.stdout) as {
+    summary: { filesScanned: number; cacheHits: number; cacheMisses: number };
+  };
+  assert.equal(report.summary.filesScanned, 2);
+  assert.equal(report.summary.cacheHits, 0);
+  assert.equal(report.summary.cacheMisses, 2);
+  assert.equal(existsSync(cacheFile), true);
+});
