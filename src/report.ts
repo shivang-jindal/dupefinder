@@ -16,6 +16,11 @@ export function formatBytes(bytes: number): string {
 
   const digits = value >= 100 ? 0 : value >= 10 ? 1 : 2;
   let text = value.toFixed(digits);
+  // Rounding can reach 1024 (1023.9 KB -> "1024 KB"); carry into the next unit.
+  if (Number(text) >= 1024 && unit < BYTE_UNITS.length - 1) {
+    unit += 1;
+    text = (Number(text) / 1024).toFixed(0);
+  }
   if (text.includes(".")) {
     text = text.replace(/0+$/, "").replace(/\.$/, "");
   }

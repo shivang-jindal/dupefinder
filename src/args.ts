@@ -84,10 +84,12 @@ export function parseArgs(argv: readonly string[]): CliOptions {
 
       const takeValue = (): string => {
         if (inlineValue !== undefined) return inlineValue;
-        const next = argv[++index];
-        if (next === undefined) {
+        const next = argv[index + 1];
+        // A following option is a forgotten value, not a value.
+        if (next === undefined || next === "" || next.startsWith("--") || next === "-h" || next === "-v") {
           throw new UsageError(`${name} requires a value`);
         }
+        index++;
         return next;
       };
 

@@ -96,3 +96,14 @@ test("boolean flags reject inline values", () => {
     (error: unknown) => error instanceof UsageError && /does not take a value/.test(error.message),
   );
 });
+
+test("value options do not take the next option as their value", () => {
+  assert.throws(
+    () => parseArgs(["--exclude", "--json", "dir"]),
+    (error: unknown) => error instanceof UsageError && /requires a value/.test(error.message),
+  );
+  assert.throws(
+    () => parseArgs(["--min-size", "--json", "dir"]),
+    (error: unknown) => error instanceof UsageError && /requires a value/.test(error.message),
+  );
+});
