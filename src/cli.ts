@@ -1,15 +1,29 @@
 #!/usr/bin/env node
 import { UsageError, helpText, parseArgs } from "./args.ts";
+import { findConfigPath, loadConfig } from "./config.ts";
 import { removeDuplicates } from "./delete.ts";
 import { buildJsonReport, renderHumanReport } from "./report.ts";
 import { scanDirectories } from "./scan.ts";
 import { errorMessage } from "./util.ts";
 import { VERSION } from "./version.ts";
 
+/** True when help or version is requested before any "--" terminator. */
+function wantsHelpOrVersion(argv: readonly string[]): boolean {
+  for (const argument of argv) {
+    if (argument === "--") return false;
+    if (argument === "-h" || argument === "--help" || argument === "-v" || argument === "--version") return true;
+  }
+  return false;
+}
+
 export async function run(argv: readonly string[]): Promise<number> {
   let options;
   try {
-    options = parseArgs(argv);
+    // --help and --version work even when a config file is broken.
+    const defaults = wantsHelpOrVersion(argv)
+      ? {}
+      : (loadConfig(findConfigPath(argv), process.env, process.cwd()) ?? {});
+    options = parseArgs(argv, defaults);
   } catch (error) {
     if (error instanceof UsageError) {
       console.error(`dupefinder: ${error.message}`);

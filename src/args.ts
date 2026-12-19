@@ -6,6 +6,7 @@ export interface CliOptions {
   excludes: string[];
   only: string[];
   cacheFile?: string;
+  config?: string;
   json: boolean;
   report: boolean;
   dryRun: boolean;
@@ -13,6 +14,17 @@ export interface CliOptions {
   yes: boolean;
   help: boolean;
   version: boolean;
+}
+
+/** Values a config file can supply as defaults. */
+export interface ConfigDefaults {
+  roots?: string[];
+  minSize?: number;
+  excludes?: string[];
+  only?: string[];
+  cache?: string;
+  json?: boolean;
+  report?: boolean;
 }
 
 export class UsageError extends Error {
@@ -47,8 +59,9 @@ function parseByteCount(raw: string): number {
   return value;
 }
 
-export function parseArgs(argv: readonly string[]): CliOptions {
+export function parseArgs(argv: readonly string[], defaults: ConfigDefaults = {}): CliOptions {
   const options: CliOptions = { ...DEFAULT_OPTIONS, roots: [], excludes: [], only: [] };
+  const seen = new Set<string>();
   let deleteFlag = false;
   let dryRunFlag = false;
   let endOfOptions = false;
@@ -84,6 +97,7 @@ export function parseArgs(argv: readonly string[]): CliOptions {
       const equalsIndex = argument.indexOf("=");
       const name = equalsIndex === -1 ? argument : argument.slice(0, equalsIndex);
       const inlineValue = equalsIndex === -1 ? undefined : argument.slice(equalsIndex + 1);
+      seen.add(name);
 
       const takeValue = (): string => {
         if (inlineValue !== undefined) return inlineValue;
@@ -131,6 +145,14 @@ export function parseArgs(argv: readonly string[]): CliOptions {
           options.cacheFile = file;
           break;
         }
+        case "--config": {
+          const file = takeValue();
+          if (file.length === 0) {
+            throw new UsageError("--config requires a file path");
+          }
+          options.config = file;
+          break;
+        }
         case "--json": {
           forbidValue();
           options.json = true;
@@ -172,6 +194,15 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     return options;
   }
 
+  // Config-file values are defaults: anything named on the command line wins.
+  if (options.roots.length === 0 && defaults.roots !== undefined) options.roots = [...defaults.roots];
+  if (!seen.has("--min-size") && defaults.minSize !== undefined) options.minSize = defaults.minSize;
+  if (!seen.has("--exclude") && defaults.excludes !== undefined) options.excludes = [...defaults.excludes];
+  if (!seen.has("--only") && defaults.only !== undefined) options.only = [...defaults.only];
+  if (!seen.has("--cache") && defaults.cache !== undefined) options.cacheFile = defaults.cache;
+  if (!seen.has("--json") && !seen.has("--report") && defaults.json === true) options.json = true;
+  if (!seen.has("--report") && !seen.has("--json") && defaults.report === true) options.report = true;
+
   if (options.json && options.report) {
     throw new UsageError("--json and --report cannot be combined");
   }
@@ -209,6 +240,7 @@ Options:
   --exclude <glob>     Exclude matching paths; may be repeated
   --only <glob>        Scan only matching files; may be repeated
   --cache <file>       Reuse SHA-256 hashes of unchanged files between runs
+  --config <file>      Read defaults from a JSON config file
   --json               Print machine-readable JSON
   --report             Print a detailed human report
   --dry-run            Show what would be removed (default)
@@ -223,6 +255,12 @@ a slash is matched against the basename, so "*.log" matches at any depth.
 Inside each duplicate group, files are sorted by absolute path and the first
 file is kept. --delete only removes a file after its keeper and its content
 have been revalidated.
+
+Config:
+  Defaults can come from a JSON file: ~/.dupefinderrc.json,
+  ./.dupefinderrc.json, $DUPEFINDER_CONFIG or --config <file> (the most
+  specific one that exists wins). Keys: roots, minSize, exclude, only, cache,
+  json, report. Command-line flags override the file.
 
 Exit codes:
   0  success

@@ -75,6 +75,7 @@ node src/cli.ts --delete --yes ~/Downloads
 | `--exclude <glob>` | Skip matching paths. Repeatable. |
 | `--only <glob>` | Scan only matching files. Repeatable. |
 | `--cache <file>` | Reuse SHA-256 hashes of unchanged files between runs. |
+| `--config <file>` | Read defaults from a JSON config file. |
 | `--json` | Print JSON instead of text. |
 | `--report` | Print a detailed human report. |
 | `--dry-run` | Show what would be removed. This is the default. |
@@ -84,6 +85,30 @@ node src/cli.ts --delete --yes ~/Downloads
 | `-v`, `--version` | Show the version. |
 
 `--json` and `--report` cannot be combined. `--delete` and an explicit `--dry-run` cannot be combined.
+
+### Config file
+
+Defaults can live in a JSON config file instead of being retyped on every run:
+
+```json
+{
+  "roots": ["~/Downloads", "~/Pictures"],
+  "minSize": 1024,
+  "exclude": ["node_modules", "*.tmp"],
+  "only": ["*.jpg", "*.png"],
+  "cache": ".dupefinder-cache.json",
+  "json": true
+}
+```
+
+Lookup order, lowest to highest precedence:
+
+1. `~/.dupefinderrc.json` (`%USERPROFILE%` on Windows when `HOME` is unset)
+2. `./.dupefinderrc.json` in the working directory
+3. `$DUPEFINDER_CONFIG`
+4. `--config <file>`
+
+Only the highest-priority file that exists is read. Keys are `roots`, `minSize`, `exclude`, `only`, `cache`, `json` and `report`. Command-line flags always override the file: a repeated list option (`--exclude`, `--only`) replaces the file's list, and directories on the command line replace `roots`. `--help` and `--version` work even when the config file is broken. An explicitly named file (`--config` or `$DUPEFINDER_CONFIG`) that does not exist is an error; the rc files are optional.
 
 ### Exclude globs
 
