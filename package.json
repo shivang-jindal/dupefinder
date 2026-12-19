@@ -1,0 +1,40 @@
+{
+  "name": "dupefinder",
+  "version": "1.0.0",
+  "description": "Zero-dependency duplicate file finder for Node 24, powered by size grouping and SHA-256",
+  "type": "module",
+  "bin": {
+    "dupefinder": "./src/cli.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test",
+    "help": "node src/cli.ts --help"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "duplicate-files",
+    "deduplication",
+    "sha256",
+    "cli",
+    "typescript",
+    "node"
+  ],
+  "author": "Shivang Jindal",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shivang-jindal/dupefinder.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shivang-jindal/dupefinder/issues"
+  },
+  "homepage": "https://github.com/shivang-jindal/dupefinder#readme"
+}
